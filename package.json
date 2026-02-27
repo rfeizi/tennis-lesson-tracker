@@ -1,0 +1,17 @@
+{
+  "name": "tennis-lesson-tracker",
+  "version": "1.0.0",
+  "description": "Web app for tracking private tennis and pickleball lessons",
+  "scripts": {
+    "install-all": "cd backend && npm install && cd ../frontend && npm install",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "cd backend && npm run dev",
+    "client": "cd frontend && npm run dev"
+  },
+  "keywords": ["tennis", "lesson-tracker", "coaching"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
