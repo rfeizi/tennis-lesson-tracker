@@ -5,12 +5,24 @@ const pool = require('../config/database');
 // Get all lessons
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT l.*, c.name as client_name 
+    let query, params;
+    
+    if (req.userRole === 'admin') {
+      query = `SELECT l.*, c.name as client_name 
        FROM lessons l 
        LEFT JOIN clients c ON l.client_id = c.id 
-       ORDER BY l.lesson_date DESC`
-    );
+       ORDER BY l.lesson_date DESC`;
+      params = [];
+    } else {
+      query = `SELECT l.*, c.name as client_name 
+       FROM lessons l 
+       LEFT JOIN clients c ON l.client_id = c.id 
+       WHERE c.user_id = $1
+       ORDER BY l.lesson_date DESC`;
+      params = [req.userId];
+    }
+    
+    const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });

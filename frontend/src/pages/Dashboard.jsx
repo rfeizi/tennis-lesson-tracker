@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { clientsAPI, lessonsAPI, packagesAPI, paymentsAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { clientsAPI, lessonsAPI, packagesAPI, paymentsAPI, usersAPI } from '../services/api';
 
 function Dashboard() {
+  const { user } = useAuth();
   const [stats, setStats] = useState({
     totalClients: 0,
     upcomingLessons: 0,
@@ -12,10 +14,30 @@ function Dashboard() {
   });
   const [upcomingLessons, setUpcomingLessons] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [coaches, setCoaches] = useState([]);
+  const [selectedCoach, setSelectedCoach] = useState('all');
 
   useEffect(() => {
+    if (user?.role === 'admin') {
+      fetchCoaches();
+    }
     fetchDashboardData();
-  }, []);
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      fetchDashboardData();
+    }
+  }, [selectedCoach]);
+
+  const fetchCoaches = async () => {
+    try {
+      const response = await usersAPI.getCoaches();
+      setCoaches(response.data);
+    } catch (error) {
+      console.error('Error fetching coaches:', error);
+    }
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -26,10 +48,22 @@ function Dashboard() {
         paymentsAPI.getAll(),
       ]);
 
-      const clients = clientsRes.data;
-      const lessons = lessonsRes.data;
-      const packages = packagesRes.data;
-      const payments = paymentsRes.data;
+      let clients = clientsRes.data;
+      let lessons = lessonsRes.data;
+      let packages = packagesRes.data;
+      let payments = paymentsRes.data;
+
+      // Filter by selected coach if admin
+      if (user?.role === 'admin' && selectedCoach !== 'all') {
+        const coachId = parseInt(selectedCoach);
+        clients = clients.filter(c => c.user_id === coachId);
+        const clientIds = clients.map(c => c.id);
+        lessons = lessons.filter(l => clientIds.includes(l.client_id));
+        packages = packages.filter(p => clientIds.includes(p.client_id));
+        // Payments are linked via packages, so filter by package IDs
+        const packageIds = packages.map(p => p.id);
+        payments = payments.filter(pay => packageIds.includes(pay.package_id));
+      }
 
       // Calculate stats
       const now = new Date();
@@ -95,6 +129,33 @@ function Dashboard() {
     <div className="container">
       <div className="page-header">
         <h1 className="page-title">Dashboard</h1>
+        {user?.role === 'admin' && (
+          <div style={{ marginTop: '1rem' }}>
+            <label htmlFor="coach-select" style={{ marginRight: '0.5rem', fontWeight: '500' }}>
+              View Coach:
+            </label>
+            <select
+              id="coach-select"
+              value={selectedCoach}
+              onChange={(e) => setSelectedCoach(e.target.value)}
+              style={{
+                padding: '0.5rem',
+                fontSize: '1rem',
+                borderRadius: '4px',
+                border: '1px solid #ddd',
+                backgroundColor: 'white',
+                cursor: 'pointer',
+              }}
+            >
+              <option value="all">All Coaches</option>
+              {coaches.map((coach) => (
+                <option key={coach.id} value={coach.id}>
+                  {coach.name} ({coach.email})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="stats-grid">

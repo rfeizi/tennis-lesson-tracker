@@ -9,6 +9,29 @@ const api = axios.create({
   },
 });
 
+// Add token to requests if available
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Auth API
+export const authAPI = {
+  register: (data) => api.post('/auth/register', data),
+  login: (data) => api.post('/auth/login', data),
+  getCurrentUser: () => api.get('/auth/me'),
+};
+
+// Users API
+export const usersAPI = {
+  getCoaches: () => api.get('/users/coaches'),
+  getAll: () => api.get('/users'),
+  resetPassword: (id, data) => api.post(`/users/${id}/reset-password`, data),
+};
+
 // Clients API
 export const clientsAPI = {
   getAll: () => api.get('/clients'),

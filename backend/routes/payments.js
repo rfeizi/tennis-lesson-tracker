@@ -5,13 +5,26 @@ const pool = require('../config/database');
 // Get all payments
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT pay.*, pkg.client_id, c.name as client_name 
+    let query, params;
+    
+    if (req.userRole === 'admin') {
+      query = `SELECT pay.*, pkg.client_id, c.name as client_name 
        FROM payments pay
        LEFT JOIN packages pkg ON pay.package_id = pkg.id
        LEFT JOIN clients c ON pkg.client_id = c.id
-       ORDER BY pay.payment_date DESC`
-    );
+       ORDER BY pay.payment_date DESC`;
+      params = [];
+    } else {
+      query = `SELECT pay.*, pkg.client_id, c.name as client_name 
+       FROM payments pay
+       LEFT JOIN packages pkg ON pay.package_id = pkg.id
+       LEFT JOIN clients c ON pkg.client_id = c.id
+       WHERE c.user_id = $1
+       ORDER BY pay.payment_date DESC`;
+      params = [req.userId];
+    }
+    
+    const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });

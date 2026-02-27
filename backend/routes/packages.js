@@ -5,12 +5,24 @@ const pool = require('../config/database');
 // Get all packages
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT p.*, c.name as client_name 
+    let query, params;
+    
+    if (req.userRole === 'admin') {
+      query = `SELECT p.*, c.name as client_name 
        FROM packages p 
        LEFT JOIN clients c ON p.client_id = c.id 
-       ORDER BY p.purchased_date DESC`
-    );
+       ORDER BY p.purchased_date DESC`;
+      params = [];
+    } else {
+      query = `SELECT p.*, c.name as client_name 
+       FROM packages p 
+       LEFT JOIN clients c ON p.client_id = c.id 
+       WHERE c.user_id = $1
+       ORDER BY p.purchased_date DESC`;
+      params = [req.userId];
+    }
+    
+    const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -21,10 +33,20 @@ router.get('/', async (req, res) => {
 router.get('/client/:clientId', async (req, res) => {
   try {
     const { clientId } = req.params;
-    const result = await pool.query(
-      'SELECT * FROM packages WHERE client_id = $1 ORDER BY purchased_date DESC',
-      [clientId]
-    );
+    let query, params;
+    
+    if (req.userRole === 'admin') {
+      query = 'SELECT * FROM packages WHERE client_id = $1 ORDER BY purchased_date DESC';
+      params = [clientId];
+    } else {
+      query = `SELECT p.* FROM packages p
+       LEFT JOIN clients c ON p.client_id = c.id
+       WHERE p.client_id = $1 AND c.user_id = $2
+       ORDER BY p.purchased_date DESC`;
+      params = [clientId, req.userId];
+    }
+    
+    const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -35,13 +57,23 @@ router.get('/client/:clientId', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const result = await pool.query(
-      `SELECT p.*, c.name as client_name 
+    let query, params;
+    
+    if (req.userRole === 'admin') {
+      query = `SELECT p.*, c.name as client_name 
        FROM packages p 
        LEFT JOIN clients c ON p.client_id = c.id 
-       WHERE p.id = $1`,
-      [id]
-    );
+       WHERE p.id = $1`;
+      params = [id];
+    } else {
+      query = `SELECT p.*, c.name as client_name 
+       FROM packages p 
+       LEFT JOIN clients c ON p.client_id = c.id 
+       WHERE p.id = $1 AND c.user_id = $2`;
+      params = [id, req.userId];
+    }
+    
+    const result = await pool.query(query, params);
     
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Package not found' });
